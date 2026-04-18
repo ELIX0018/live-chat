@@ -26,7 +26,7 @@ ChatClient.prototype.on = function (event, callback) {
 //与服务器建立webSocket连接
 ChatClient.prototype.connect = function (data) {
   if (!("io" in window)) {
-    alert('浏览器不支持socket.io')
+    alert('无法连接到聊天服务器，请确保后端服务已启动（端口3000）')
     return false
   }
   let connectUrl = 'http://' + this.host + ':' + this.port
