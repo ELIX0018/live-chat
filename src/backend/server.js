@@ -18,9 +18,18 @@ var redisClient = {
   },
   hmset: function (key) {
     var obj = hashStore[key] || {}
-    for (var i = 1; i < arguments.length; i += 2) {
-      if (i + 1 < arguments.length) {
-        obj[arguments[i]] = arguments[i + 1]
+    if (arguments.length === 2 && typeof arguments[1] === 'object') {
+      var sourceObj = arguments[1]
+      for (var prop in sourceObj) {
+        if (sourceObj.hasOwnProperty(prop)) {
+          obj[prop] = sourceObj[prop]
+        }
+      }
+    } else {
+      for (var i = 1; i < arguments.length; i += 2) {
+        if (i + 1 < arguments.length) {
+          obj[arguments[i]] = arguments[i + 1]
+        }
       }
     }
     hashStore[key] = obj

@@ -32,13 +32,13 @@
 <template>
   <div class="message" v-scroll-bottom>
     <ul v-if="currentSession">
-      <li v-for="item in currentSession.messages">
+      <li v-for="item in currentSession.messages" :key="item.id">
         <p class="time">
           <span>{{ item.date | time}}</span>
         </p>
         <div class="main" :class="{ self: item.self }">
           <img class="avatar" width="30" height="30" :src="item.self ? me.img : currentSession.img"/>
-          <div class="text">{{ item.content }}</div>
+          <div class="text" v-html="item.content"></div>
           <div v-if="item.self" class="read-text">{{ item.read | readFilter}} </div>
         </div>
       </li>
