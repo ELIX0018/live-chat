@@ -18,9 +18,18 @@ var redisClient = {
   },
   hmset: function (key) {
     var obj = hashStore[key] || {}
-    for (var i = 1; i < arguments.length; i += 2) {
-      if (i + 1 < arguments.length) {
-        obj[arguments[i]] = arguments[i + 1]
+    if (arguments.length === 2 && typeof arguments[1] === 'object') {
+      var sourceObj = arguments[1]
+      for (var prop in sourceObj) {
+        if (sourceObj.hasOwnProperty(prop)) {
+          obj[prop] = sourceObj[prop]
+        }
+      }
+    } else {
+      for (var i = 1; i < arguments.length; i += 2) {
+        if (i + 1 < arguments.length) {
+          obj[arguments[i]] = arguments[i + 1]
+        }
       }
     }
     hashStore[key] = obj
@@ -73,32 +82,45 @@ function onSendBarrage(message) {
 
 function onRead(message) {
   redisClient.hgetall(message.to, (function (error, userInfo) {
+    if (error || !userInfo) return
     userInfo.sessions = JSON.parse(userInfo.sessions)
     var session = userInfo.sessions.find(session => session.loginName === message.from)
-    session.messages.forEach(msg => {
-      if (!msg.read) {
-        msg.read = true
-        loginNameMapSocket[namePrefix + message.to].emit('receiveRead', msg)
-      }
-    })
+    if (session && session.messages) {
+      session.messages.forEach(msg => {
+        if (!msg.read) {
+          msg.read = true
+          var targetSocket = loginNameMapSocket[namePrefix + message.to]
+          if (targetSocket) {
+            targetSocket.emit('receiveRead', msg)
+          }
+        }
+      })
+    }
     redisClient.hmset(message.to, 'sessions', JSON.stringify(userInfo.sessions))
   }).bind(this))
   redisClient.hgetall(message.from, (function (error, userInfo) {
+    if (error || !userInfo) return
     userInfo.sessions = JSON.parse(userInfo.sessions)
     var session = userInfo.sessions.find(session => session.loginName === message.to)
-    session.messages.forEach(msg => {
-      if (!msg.read) {
-        msg.read = true
-        loginNameMapSocket[namePrefix + message.from].emit('receiveRead', msg)
-      }
-    })
+    if (session && session.messages) {
+      session.messages.forEach(msg => {
+        if (!msg.read) {
+          msg.read = true
+          var targetSocket = loginNameMapSocket[namePrefix + message.from]
+          if (targetSocket) {
+            targetSocket.emit('receiveRead', msg)
+          }
+        }
+      })
+    }
     redisClient.hmset(message.from, 'sessions', JSON.stringify(userInfo.sessions))
   }).bind(this))
 }
 
 function onDisconnected() {
   var disconnected = false,
-    disconnectName
+    disconnectName,
+    disconnectedUser = null
   for (var key in loginNameMapSocket) {
     if (loginNameMapSocket[key].id === this.id) {
       delete loginNameMapSocket[key]
@@ -114,10 +136,13 @@ function onDisconnected() {
       var userObj = JSON.parse(userStr)
       if (namePrefix + userObj.loginName === disconnectName) {
         redisClient.srem('room', userStr)
+        disconnectedUser = userObj
       }
     }
-    io.emit('disconnect', userObj.loginName)
-    console.log(userObj.loginName + " disconnected")
+    if (disconnectedUser) {
+      io.emit('disconnect', disconnectedUser.loginName)
+      console.log(disconnectedUser.loginName + " disconnected")
+    }
   }).bind(this))
   if (!disconnected) {
     console.log("disconnect cant find socketId")
@@ -252,7 +277,7 @@ function onSendMsg(message) {
 
     //把消息保存到message.to这个用户下，并且通知message.to
     redisClient.hgetall(message.to, (function (error, toUserInfo) {
-      if (error) throw error
+      if (error || !toUserInfo) return
 
       var sessions = JSON.parse(toUserInfo.sessions),
         fromSession,
@@ -285,7 +310,10 @@ function onSendMsg(message) {
 
       fromSession.messages.push(emitData)
       redisClient.hmset(message.to, 'sessions', JSON.stringify(sessions))//保存到toUser下
-      loginNameMapSocket[namePrefix + message.to].emit('receiveMsg', emitData)//通知toUser
+      var targetSocket = loginNameMapSocket[namePrefix + message.to]
+      if (targetSocket) {
+        targetSocket.emit('receiveMsg', emitData)//通知toUser（如果在线）
+      }
     }).bind(this))
   }).bind(this))
 }

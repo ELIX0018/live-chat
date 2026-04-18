@@ -40,11 +40,11 @@
           alert('密码不能为空')
           return
         }
-        if (!this.user.password) {
+        if (!this.user.confirmPassword) {
           alert('确认密码不能为空')
           return
         }
-        if (this.user.password !== this.user.password) {
+        if (this.user.password !== this.user.confirmPassword) {
           alert('两次输入密码不一致')
           return
         }
