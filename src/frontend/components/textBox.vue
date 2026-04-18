@@ -6,45 +6,109 @@
     },
     data(){
       return {
-        isBold: false,
-        isItalic: false,
-        fontColor: '#000000',
-        showColorPicker: false
+        savedSelection: null,
+        showColorPicker: false,
+        colorOptions: [
+          { name: '黑色', value: '#000000' },
+          { name: '红色', value: '#ff0000' },
+          { name: '绿色', value: '#008000' },
+          { name: '蓝色', value: '#0000ff' },
+          { name: '黄色', value: '#ffd700' },
+          { name: '紫色', value: '#800080' },
+          { name: '青色', value: '#008080' },
+          { name: '橙色', value: '#ff8c00' },
+          { name: '粉色', value: '#ff69b4' },
+          { name: '灰色', value: '#808080' },
+          { name: '深灰', value: '#2f2f2f' },
+          { name: '深红', value: '#8b0000' },
+          { name: '深绿', value: '#006400' },
+          { name: '深蓝', value: '#00008b' },
+          { name: '棕色', value: '#8b4513' },
+        ]
       }
     },
     methods: {
-      execCommand(command, value = null) {
-        document.execCommand(command, false, value);
+      saveSelection() {
+        if (window.getSelection) {
+          var sel = window.getSelection();
+          if (sel.getRangeAt && sel.rangeCount) {
+            this.savedSelection = sel.getRangeAt(0).cloneRange();
+          }
+        }
+      },
+      restoreSelection() {
+        if (this.savedSelection) {
+          if (window.getSelection) {
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            try {
+              sel.addRange(this.savedSelection);
+            } catch (e) {
+              console.log('Restore selection error:', e);
+            }
+          }
+        }
+      },
+      toggleBold(e) {
+        e.preventDefault();
         this.$refs.editor.focus();
+        document.execCommand('bold', false, null);
+        this.saveSelection();
       },
-      toggleBold() {
-        this.isBold = !this.isBold;
-        this.execCommand('bold');
+      toggleItalic(e) {
+        e.preventDefault();
+        this.$refs.editor.focus();
+        document.execCommand('italic', false, null);
+        this.saveSelection();
       },
-      toggleItalic() {
-        this.isItalic = !this.isItalic;
-        this.execCommand('italic');
-      },
-      applyColor(color) {
-        this.fontColor = color;
-        this.execCommand('foreColor', color);
+      applyColor(color, e) {
+        e.preventDefault();
+        this.$refs.editor.focus();
+        this.restoreSelection();
+        document.execCommand('styleWithCSS', false, true);
+        document.execCommand('foreColor', false, color);
+        document.execCommand('styleWithCSS', false, false);
         this.showColorPicker = false;
+        this.saveSelection();
+      },
+      openColorPicker(e) {
+        e.preventDefault();
+        this.saveSelection();
+        this.showColorPicker = !this.showColorPicker;
       },
       getHtmlContent() {
         return this.$refs.editor.innerHTML;
       },
+      clearContent() {
+        this.$refs.editor.innerHTML = '';
+      },
+      sendMessage() {
+        const content = this.getHtmlContent().trim();
+        if (content.length && content !== '<br>') {
+          this.$store.dispatch('sendMsg', content);
+          this.clearContent();
+        }
+      },
       onKeyup (e) {
         if (e.keyCode === 13 && !e.shiftKey) {
           e.preventDefault();
-          const content = this.getHtmlContent().trim();
-          if (content.length && content !== '<br>') {
-            this.$store.dispatch('sendMsg', content);
-            this.$refs.editor.innerHTML = '';
-          }
+          this.sendMessage();
         }
       },
-      handleInput() {
+      onEditorFocus() {
+        this.saveSelection();
+      },
+      onDocumentClick(e) {
+        if (this.showColorPicker && !e.target.closest('.color-picker-wrapper')) {
+          this.showColorPicker = false;
+        }
       }
+    },
+    mounted() {
+      document.addEventListener('click', this.onDocumentClick);
+    },
+    beforeDestroy() {
+      document.removeEventListener('click', this.onDocumentClick);
     }
   };
 </script>
@@ -55,8 +119,7 @@
       <button 
         type="button"
         class="toolbar-btn" 
-        :class="{ active: isBold }" 
-        @click="toggleBold"
+        @mousedown="toggleBold"
         :disabled="!currentSession"
         title="粗体 (Ctrl+B)"
       >
@@ -65,8 +128,7 @@
       <button 
         type="button"
         class="toolbar-btn" 
-        :class="{ active: isItalic }" 
-        @click="toggleItalic"
+        @mousedown="toggleItalic"
         :disabled="!currentSession"
         title="斜体 (Ctrl+I)"
       >
@@ -76,23 +138,33 @@
         <button 
           type="button"
           class="toolbar-btn color-btn" 
-          @click="showColorPicker = !showColorPicker"
+          @mousedown="openColorPicker"
           :disabled="!currentSession"
           title="字体颜色"
         >
-          <span class="color-preview" :style="{ backgroundColor: fontColor }"></span>
-          <span>A</span>
+          <span class="color-icon">A</span>
+          <span class="color-arrow">▼</span>
         </button>
-        <div v-if="showColorPicker" class="color-picker">
+        <div v-if="showColorPicker" class="color-picker" @mousedown.stop>
           <div 
-            v-for="color in ['#000000', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#ff8800', '#8800ff', '#888888']"
-            :key="color"
+            v-for="color in colorOptions"
+            :key="color.value"
             class="color-option"
-            :style="{ backgroundColor: color }"
-            @click="applyColor(color)"
+            :style="{ backgroundColor: color.value }"
+            :title="color.name"
+            @mousedown="applyColor(color.value, $event)"
           ></div>
         </div>
       </div>
+      <div class="toolbar-spacer"></div>
+      <button 
+        type="button"
+        class="send-btn" 
+        @click="sendMessage"
+        :disabled="!currentSession"
+      >
+        发送
+      </button>
     </div>
     <div 
       ref="editor"
@@ -101,7 +173,7 @@
       contenteditable="true"
       placeholder="按 Enter 发送，Shift+Enter 换行"
       @keyup="onKeyup"
-      @input="handleInput"
+      @focus="onEditorFocus"
     ></div>
   </div>
 </template>
@@ -117,42 +189,42 @@
     .toolbar {
       display: flex;
       align-items: center;
-      padding: 5px 10px;
+      padding: 6px 12px;
       border-bottom: 1px solid #eee;
-      background-color: #fafafa;
+      background-color: #f8f9fa;
+      flex-wrap: wrap;
 
       .toolbar-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 30px;
-        height: 28px;
-        margin-right: 5px;
-        border: 1px solid #ddd;
-        border-radius: 4px;
+        width: 28px;
+        height: 26px;
+        margin-right: 4px;
+        border: 1px solid #d0d0d0;
+        border-radius: 3px;
         background-color: #fff;
         cursor: pointer;
-        font-size: 14px;
-        transition: all 0.2s;
+        font-size: 13px;
+        transition: all 0.15s;
 
         &:hover:not(:disabled) {
-          background-color: #e6e6e6;
-          border-color: #ccc;
+          background-color: #e9ecef;
+          border-color: #b0b0b0;
         }
 
         &:disabled {
-          opacity: 0.5;
+          opacity: 0.4;
           cursor: not-allowed;
         }
 
-        &.active {
-          background-color: #19beaa;
-          color: #fff;
-          border-color: #19beaa;
+        &:active:not(:disabled) {
+          background-color: #dee2e6;
         }
 
         strong, em {
-          font-size: 16px;
+          font-size: 15px;
+          font-weight: bold;
         }
       }
 
@@ -163,12 +235,17 @@
           width: auto;
           padding: 0 8px;
 
-          .color-preview {
-            width: 14px;
-            height: 14px;
-            border-radius: 2px;
-            margin-right: 4px;
-            border: 1px solid #ccc;
+          .color-icon {
+            font-weight: bold;
+            font-size: 14px;
+            text-decoration: underline;
+            text-decoration-color: #ff0000;
+          }
+
+          .color-arrow {
+            font-size: 9px;
+            margin-left: 2px;
+            color: #666;
           }
         }
 
@@ -176,37 +253,66 @@
           position: absolute;
           top: 100%;
           left: 0;
-          margin-top: 5px;
+          margin-top: 4px;
           padding: 8px;
           background: #fff;
           border: 1px solid #ddd;
           border-radius: 4px;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-          z-index: 100;
+          box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+          z-index: 1000;
           display: flex;
           flex-wrap: wrap;
-          width: 180px;
+          width: 160px;
 
           .color-option {
-            width: 24px;
-            height: 24px;
+            width: 22px;
+            height: 22px;
             margin: 3px;
-            border-radius: 4px;
+            border-radius: 3px;
             cursor: pointer;
             border: 1px solid #ddd;
-            transition: transform 0.1s;
+            transition: transform 0.1s, box-shadow 0.1s;
 
             &:hover {
-              transform: scale(1.1);
+              transform: scale(1.2);
+              box-shadow: 0 0 4px rgba(0,0,0,0.3);
             }
           }
+        }
+      }
+
+      .toolbar-spacer {
+        flex: 1;
+      }
+
+      .send-btn {
+        padding: 6px 20px;
+        font-size: 13px;
+        border: none;
+        border-radius: 4px;
+        background-color: #19beaa;
+        color: #fff;
+        cursor: pointer;
+        transition: all 0.2s;
+
+        &:hover:not(:disabled) {
+          background-color: #15a08f;
+        }
+
+        &:disabled {
+          opacity: 0.4;
+          cursor: not-allowed;
+        }
+
+        &:active:not(:disabled) {
+          background-color: #128a7c;
         }
       }
     }
 
     .editor {
       flex: 1;
-      padding: 10px;
+      padding: 10px 12px;
       width: 100%;
       border: none;
       outline: none;
@@ -214,7 +320,9 @@
       font-size: 14px;
       resize: none;
       overflow-y: auto;
-      min-height: 80px;
+      min-height: 70px;
+      line-height: 1.5;
+      color: #333;
 
       &.disabled {
         background-color: #f5f5f5;
@@ -225,10 +333,15 @@
       &:empty:before {
         content: attr(placeholder);
         color: #999;
+        pointer-events: none;
       }
 
       &:focus:before {
         content: none;
+      }
+
+      ::selection {
+        background-color: #b4d5fe;
       }
     }
   }
