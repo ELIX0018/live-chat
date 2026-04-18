@@ -23,14 +23,12 @@
   <div class="view" v-if="me">
     <div class="sidebar">
       <card></card>
+      <userListPanel></userListPanel>
       <list></list>
     </div>
     <div class="main">
       <message></message>
       <TextBox></TextBox>
-    </div>
-    <div class="userListPanel">
-      <userListPanel></userListPanel>
     </div>
     <danmu></danmu>
   </div>
@@ -73,14 +71,6 @@
     .message {
       height: ~'calc(100% - 160px)';
     }
-  }
-
-  .userListPanel {
-    position: fixed;
-    top: 20px;
-    right: 100px;
-    width: 100px;
-    background-color: white;
   }
 
   @media screen and (min-width: 1200px) {
