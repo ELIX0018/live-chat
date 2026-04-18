@@ -8,6 +8,8 @@
       return {
         savedSelection: null,
         showColorPicker: false,
+        isBold: false,
+        isItalic: false,
         colorOptions: [
           { name: '黑色', value: '#000000' },
           { name: '红色', value: '#ff0000' },
@@ -49,17 +51,23 @@
           }
         }
       },
+      checkFormatState() {
+        this.isBold = document.queryCommandState('bold');
+        this.isItalic = document.queryCommandState('italic');
+      },
       toggleBold(e) {
         e.preventDefault();
         this.$refs.editor.focus();
         document.execCommand('bold', false, null);
         this.saveSelection();
+        this.checkFormatState();
       },
       toggleItalic(e) {
         e.preventDefault();
         this.$refs.editor.focus();
         document.execCommand('italic', false, null);
         this.saveSelection();
+        this.checkFormatState();
       },
       applyColor(color, e) {
         e.preventDefault();
@@ -95,10 +103,19 @@
           this.sendMessage();
         }
       },
-      onEditorFocus() {
-        this.saveSelection();
+      onEditorClick() {
+        this.checkFormatState();
+      },
+      onEditorKeyup() {
+        this.checkFormatState();
       },
       onDocumentClick(e) {
+        if (this.showColorPicker && !e.target.closest('.color-picker-wrapper')) {
+          return;
+        }
+        if (this.showColorPicker && !e.target.closest('.toolbar-btn')) {
+          return;
+        }
         if (this.showColorPicker && !e.target.closest('.color-picker-wrapper')) {
           this.showColorPicker = false;
         }
@@ -119,6 +136,7 @@
       <button 
         type="button"
         class="toolbar-btn" 
+        :class="{ active: isBold }"
         @mousedown="toggleBold"
         :disabled="!currentSession"
         title="粗体 (Ctrl+B)"
@@ -128,6 +146,7 @@
       <button 
         type="button"
         class="toolbar-btn" 
+        :class="{ active: isItalic }"
         @mousedown="toggleItalic"
         :disabled="!currentSession"
         title="斜体 (Ctrl+I)"
@@ -173,7 +192,8 @@
       contenteditable="true"
       placeholder="按 Enter 发送，Shift+Enter 换行"
       @keyup="onKeyup"
-      @focus="onEditorFocus"
+      @click="onEditorClick"
+      @mouseup="onEditorClick"
     ></div>
   </div>
 </template>
@@ -198,8 +218,8 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 28px;
-        height: 26px;
+        width: 32px;
+        height: 28px;
         margin-right: 4px;
         border: 1px solid #d0d0d0;
         border-radius: 3px;
@@ -218,8 +238,10 @@
           cursor: not-allowed;
         }
 
-        &:active:not(:disabled) {
-          background-color: #dee2e6;
+        &.active {
+          background-color: #19beaa;
+          color: #fff;
+          border-color: #19beaa;
         }
 
         strong, em {

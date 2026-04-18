@@ -1,6 +1,5 @@
 <script>
   import Card from './components/card';
-  import List from './components/list';
   import TextBox from './components/textBox';
   import Message from './components/message';
   import loginPanel from './components/loginPanel.vue';
@@ -12,7 +11,7 @@
     mapActions
   } from 'vuex'
   export default {
-    components: {Card, List, TextBox, Message, loginPanel, userListPanel, danmu},
+    components: {Card, TextBox, Message, loginPanel, userListPanel, danmu},
     computed: {
       ...mapGetters(['me'])
     }
@@ -24,7 +23,6 @@
     <div class="sidebar">
       <card></card>
       <userListPanel></userListPanel>
-      <list></list>
     </div>
     <div class="main">
       <message></message>
