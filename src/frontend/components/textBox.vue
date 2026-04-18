@@ -10,6 +10,7 @@
         showColorPicker: false,
         isBold: false,
         isItalic: false,
+        currentColor: '#000000',
         colorOptions: [
           { name: '黑色', value: '#000000' },
           { name: '红色', value: '#ff0000' },
@@ -71,6 +72,7 @@
       },
       applyColor(color, e) {
         e.preventDefault();
+        this.currentColor = color;
         this.$refs.editor.focus();
         this.restoreSelection();
         document.execCommand('styleWithCSS', false, true);
@@ -161,7 +163,7 @@
           :disabled="!currentSession"
           title="字体颜色"
         >
-          <span class="color-icon">A</span>
+          <span class="color-box" :style="{ backgroundColor: currentColor }"></span>
           <span class="color-arrow">▼</span>
         </button>
         <div v-if="showColorPicker" class="color-picker" @mousedown.stop>
@@ -255,13 +257,13 @@
 
         .color-btn {
           width: auto;
-          padding: 0 8px;
+          padding: 0 6px;
 
-          .color-icon {
-            font-weight: bold;
-            font-size: 14px;
-            text-decoration: underline;
-            text-decoration-color: #ff0000;
+          .color-box {
+            width: 16px;
+            height: 16px;
+            border-radius: 2px;
+            border: 1px solid #ccc;
           }
 
           .color-arrow {
